@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "HUNGER HEAL - Community Food Rescue & Donation Platform",
   "main": "server.js",
+  "engines": {
+    "node": "20.x"
+  },
   "scripts": {
     "start": "node server.js"
   },
