@@ -1,0 +1,196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Food Requests | HUNGER HEAL</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="brand">🍲 HUNGER HEAL</a>
+        <div class="nav-links">
+            <a href="index.html">Home</a>
+            <a href="users.html">Users</a>
+            <a href="donations.html">Donations</a>
+            <a href="requests.html" class="active">Food Requests</a>
+            <a href="bookings.html">Bookings</a>
+            <a href="notifications.html">Notifications</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header green">
+            <div>
+                <h1>🙋 Community Food Requests</h1>
+                <p>Receivers submit food requests here, and donors can fulfill them directly.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>📢 Create Food Request</h2>
+            <form id="requestForm" class="form-grid">
+                <div class="form-group">
+                    <label>Select Receiver *</label>
+                    <select id="requester_id" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Food Needed *</label>
+                    <input type="text" id="food_needed" placeholder="e.g. 40 Dinner Thalis" required>
+                </div>
+                <div class="form-group">
+                    <label>Category *</label>
+                    <select id="category" required>
+                        <option value="Cooked Meals">Cooked Meals</option>
+                        <option value="Bakery & Bread">Bakery & Bread</option>
+                        <option value="Fruits & Vegetables">Fruits & Vegetables</option>
+                        <option value="Groceries & Staples">Groceries & Staples</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Quantity Needed *</label>
+                    <input type="number" step="0.1" id="quantity_needed" placeholder="e.g. 40" required>
+                </div>
+                <div class="form-group">
+                    <label>Unit *</label>
+                    <select id="unit" required>
+                        <option value="plates">plates</option>
+                        <option value="kg">kg</option>
+                        <option value="boxes">boxes</option>
+                        <option value="packets">packets</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>City *</label>
+                    <input type="text" id="city" placeholder="e.g. Hubballi" required>
+                </div>
+                <div class="form-group">
+                    <label>Area *</label>
+                    <input type="text" id="area" placeholder="e.g. Keshwapur" required>
+                </div>
+                <div class="form-group full">
+                    <button type="submit" class="btn btn-primary">Save Food Request to MySQL</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>📋 Live Food Requests Table</h2>
+            <div style="margin-bottom: 1rem; display: flex; align-items: center; gap: 0.8rem; flex-wrap: wrap;">
+                <label>Fulfill as Donor:</label>
+                <select id="fulfillDonorSelect" style="max-width: 280px;"></select>
+            </div>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Requested By</th>
+                            <th>Food Needed</th>
+                            <th>Category</th>
+                            <th>Quantity</th>
+                            <th>Location</th>
+                            <th>Status</th>
+                            <th>Fulfilled By</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="requestsTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 3200);
+        }
+
+        async function loadUsers() {
+            const res = await fetch('/api/users');
+            const users = await res.json();
+            const receivers = users.filter(u => u.is_receiver);
+            const donors = users.filter(u => u.is_donor);
+
+            document.getElementById('requester_id').innerHTML = receivers.length
+                ? receivers.map(r => `<option value="${r.user_id}">${r.name} (${r.locality})</option>`).join('')
+                : '<option value="">Register a Receiver in Users tab first</option>';
+
+            document.getElementById('fulfillDonorSelect').innerHTML = donors.length
+                ? donors.map(d => `<option value="${d.user_id}">${d.name}</option>`).join('')
+                : '<option value="">No donors registered</option>';
+        }
+
+        async function loadRequests() {
+            const res = await fetch('/api/requests');
+            const requests = await res.json();
+            document.getElementById('requestsTable').innerHTML = requests.map(r => `
+                <tr>
+                    <td><strong>${r.requester_name}</strong><br><small>${r.requester_phone}</small></td>
+                    <td><strong>${r.food_needed}</strong></td>
+                    <td>${r.category}</td>
+                    <td>${r.quantity_needed} ${r.unit}</td>
+                    <td>${r.area}, ${r.city}</td>
+                    <td><span class="badge badge-${r.status.toLowerCase()}">${r.status}</span></td>
+                    <td>${r.fulfilled_by_name ? `<span class="who-pill">🤝 ${r.fulfilled_by_name}</span>` : '-'}</td>
+                    <td>
+                        ${r.status === 'OPEN' || r.status === 'MATCHED'
+                            ? `<button class="btn btn-sm btn-success" onclick="fulfillRequest(${r.request_id})">✓ Fulfill Request</button>`
+                            : `<small>Done</small>`}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function fulfillRequest(requestId) {
+            const donorId = document.getElementById('fulfillDonorSelect').value;
+            if (!donorId) return showToast('❌ Register a donor first.');
+            const res = await fetch(`/api/requests/${requestId}/fulfill`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ fulfilled_by_user_id: donorId })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                showToast('✅ ' + data.message);
+                loadRequests();
+            } else {
+                showToast('❌ ' + data.error);
+            }
+        }
+
+        document.getElementById('requestForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                requester_id: document.getElementById('requester_id').value,
+                food_needed: document.getElementById('food_needed').value,
+                category: document.getElementById('category').value,
+                quantity_needed: document.getElementById('quantity_needed').value,
+                unit: document.getElementById('unit').value,
+                city: document.getElementById('city').value,
+                area: document.getElementById('area').value
+            };
+            const res = await fetch('/api/requests', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (res.ok) {
+                showToast('✅ ' + data.message);
+                e.target.reset();
+                loadRequests();
+            } else {
+                showToast('❌ ' + data.error);
+            }
+        });
+
+        loadUsers();
+        loadRequests();
+    </script>
+</body>
+</html>

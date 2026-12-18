@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Users | HUNGER HEAL</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="brand">🍲 HUNGER HEAL</a>
+        <div class="nav-links">
+            <a href="index.html">Home</a>
+            <a href="users.html" class="active">Users</a>
+            <a href="donations.html">Donations</a>
+            <a href="requests.html">Food Requests</a>
+            <a href="bookings.html">Bookings</a>
+            <a href="notifications.html">Notifications</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header">
+            <div>
+                <h1>👥 Users Directory & Registration</h1>
+                <p>Add new Donors or Receivers and view all registered user records stored in MySQL.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>✨ Register New User</h2>
+            <form id="userForm" class="form-grid">
+                <div class="form-group">
+                    <label>Full Name *</label>
+                    <input type="text" id="name" placeholder="e.g. Aarav Sharma" required>
+                </div>
+                <div class="form-group">
+                    <label>Phone Number *</label>
+                    <input type="text" id="phone" placeholder="e.g. 9876543210" required>
+                </div>
+                <div class="form-group">
+                    <label>Password *</label>
+                    <input type="password" id="password" placeholder="Create password" required>
+                </div>
+                <div class="form-group">
+                    <label>City *</label>
+                    <input type="text" id="city" placeholder="e.g. Hubballi" required>
+                </div>
+                <div class="form-group">
+                    <label>Locality *</label>
+                    <input type="text" id="locality" placeholder="e.g. Vidya Nagar" required>
+                </div>
+                <div class="form-group">
+                    <label>Role(s) *</label>
+                    <div class="checkbox-row">
+                        <label><input type="checkbox" id="is_donor" checked> Donor</label>
+                        <label><input type="checkbox" id="is_receiver"> Receiver</label>
+                    </div>
+                </div>
+                <div class="form-group full">
+                    <button type="submit" class="btn btn-primary">Save User to MySQL</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>📋 Registered Users Table</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Name</th>
+                            <th>Phone</th>
+                            <th>Roles</th>
+                            <th>City</th>
+                            <th>Locality</th>
+                            <th>Joined Date</th>
+                        </tr>
+                    </thead>
+                    <tbody id="usersTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 3200);
+        }
+
+        async function loadUsers() {
+            const res = await fetch('/api/users');
+            const users = await res.json();
+            document.getElementById('usersTable').innerHTML = users.map(u => `
+                <tr>
+                    <td><strong>${u.name}</strong></td>
+                    <td>${u.phone}</td>
+                    <td>
+                        ${u.is_donor ? '<span class="badge badge-role">Donor</span>' : ''}
+                        ${u.is_receiver ? '<span class="badge badge-approved">Receiver</span>' : ''}
+                    </td>
+                    <td>${u.city}</td>
+                    <td>${u.locality}</td>
+                    <td>${new Date(u.created_at).toLocaleString()}</td>
+                </tr>
+            `).join('');
+        }
+
+        document.getElementById('userForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                name: document.getElementById('name').value,
+                phone: document.getElementById('phone').value,
+                password: document.getElementById('password').value,
+                city: document.getElementById('city').value,
+                locality: document.getElementById('locality').value,
+                is_donor: document.getElementById('is_donor').checked,
+                is_receiver: document.getElementById('is_receiver').checked
+            };
+            const res = await fetch('/api/users', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (res.ok) {
+                showToast('✅ ' + data.message);
+                e.target.reset();
+                loadUsers();
+            } else {
+                showToast('❌ ' + data.error);
+            }
+        });
+
+        loadUsers();
+    </script>
+</body>
+</html>

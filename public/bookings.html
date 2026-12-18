@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Bookings | HUNGER HEAL</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="brand">🍲 HUNGER HEAL</a>
+        <div class="nav-links">
+            <a href="index.html">Home</a>
+            <a href="users.html">Users</a>
+            <a href="donations.html">Donations</a>
+            <a href="requests.html">Food Requests</a>
+            <a href="bookings.html" class="active">Bookings</a>
+            <a href="notifications.html">Notifications</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header blue">
+            <div>
+                <h1>📦 Who Booked Whose Order (Auto-Expiring Bookings)</h1>
+                <p>Book available food donations below. Orders automatically delete from MySQL once the assigned expiry date/time passes!</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>🛒 Place New Food Booking</h2>
+            <form id="bookingForm" class="form-grid">
+                <div class="form-group">
+                    <label>Who Is Booking (Receiver) *</label>
+                    <select id="receiver_id" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Whose Donation Order to Book *</label>
+                    <select id="donation_id" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Link Open Food Request (Optional)</label>
+                    <select id="request_id"></select>
+                </div>
+                <div class="form-group">
+                    <label>Auto-Delete Expiry Date & Time *</label>
+                    <input type="datetime-local" id="expires_at" required>
+                </div>
+                <div class="form-group full">
+                    <button type="submit" class="btn btn-primary">Confirm Order Booking</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>📋 Live Order Booking Table (Who Booked Whose Order)</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Booked By (Receiver)</th>
+                            <th>Donor's Order (Owner)</th>
+                            <th>Food Item Booked</th>
+                            <th>Pickup Area</th>
+                            <th>Auto-Delete Expiry</th>
+                            <th>Status</th>
+                            <th>Donor Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody id="bookingsTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 3200);
+        }
+
+        function formatRemaining(expiresAt) {
+            const diff = new Date(expiresAt) - new Date();
+            if (diff <= 0) return 'Expiring now...';
+            const mins = Math.floor(diff / 60000);
+            const hrs = Math.floor(mins / 60);
+            const remMins = mins % 60;
+            return hrs > 0 ? `${hrs}h ${remMins}m left` : `${remMins}m left`;
+        }
+
+        async function loadDropdowns() {
+            const [uRes, dRes, rRes] = await Promise.all([
+                fetch('/api/users'),
+                fetch('/api/donations'),
+                fetch('/api/requests')
+            ]);
+            const users = await uRes.json();
+            const donations = await dRes.json();
+            const requests = await rRes.json();
+
+            const receivers = users.filter(u => u.is_receiver);
+            const availDonations = donations.filter(d => d.status === 'AVAILABLE');
+            const openRequests = requests.filter(r => r.status === 'OPEN');
+
+            document.getElementById('receiver_id').innerHTML = receivers.length
+                ? receivers.map(r => `<option value="${r.user_id}">${r.name} (${r.locality}, ${r.city})</option>`).join('')
+                : '<option value="">Register a Receiver in Users tab first</option>';
+
+            document.getElementById('donation_id').innerHTML = availDonations.length
+                ? availDonations.map(d => `<option value="${d.donation_id}">${d.donor_name}'s "${d.food_item}" (${d.serves} serves)</option>`).join('')
+                : '<option value="">No available donations right now</option>';
+
+            document.getElementById('request_id').innerHTML = '<option value="">-- Direct Booking (No Linked Request) --</option>' +
+                openRequests.map(r => `<option value="${r.request_id}">${r.food_needed} (Requested by ${r.requester_name})</option>`).join('');
+        }
+
+        async function loadBookings() {
+            const res = await fetch('/api/bookings');
+            const bookings = await res.json();
+            document.getElementById('bookingsTable').innerHTML = bookings.length ? bookings.map(b => `
+                <tr>
+                    <td>
+                        <span class="who-pill">👤 ${b.receiver_name}</span>
+                        <br><small>${b.receiver_phone} • ${b.receiver_locality}</small>
+                    </td>
+                    <td>
+                        <span class="donor-pill">🍳 ${b.donor_name}</span>
+                        <br><small>${b.donor_phone}</small>
+                    </td>
+                    <td>
+                        <strong>${b.food_item}</strong> (${b.serves} serves)
+                        ${b.linked_request ? `<br><small style="color:#4f46e5;">Matches Request: ${b.linked_request}</small>` : ''}
+                    </td>
+                    <td>${b.pickup_area}, ${b.donation_city}</td>
+                    <td>
+                        ${new Date(b.expires_at).toLocaleString()}
+                        <br>${b.status !== 'COMPLETED' ? `<span class="expiry-timer">⏳ ${formatRemaining(b.expires_at)}</span>` : '<small style="color:#15803d;">Completed</small>'}
+                    </td>
+                    <td><span class="badge badge-${b.status.toLowerCase()}">${b.status}</span></td>
+                    <td>
+                        ${b.status === 'PENDING' ? `
+                            <button class="btn btn-sm btn-success" onclick="updateBooking(${b.booking_id}, 'APPROVED')">Approve</button>
+                            <button class="btn btn-sm btn-danger" onclick="updateBooking(${b.booking_id}, 'REJECTED')">Reject</button>
+                        ` : b.status === 'APPROVED' ? `
+                            <button class="btn btn-sm btn-info" onclick="updateBooking(${b.booking_id}, 'COMPLETED')">Mark Picked Up</button>
+                        ` : '<span style="color:#15803d;font-weight:700;">✓ Delivered</span>'}
+                    </td>
+                </tr>
+            `).join('') : '<tr><td colspan="7" style="text-align:center;color:#64748b;">No active bookings right now (expired orders are automatically deleted).</td></tr>';
+        }
+
+        async function updateBooking(id, status) {
+            const res = await fetch(`/api/bookings/${id}/status`, {
+                method: 'PATCH',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ status })
+            });
+            const data = await res.json();
+            if (res.ok) {
+                showToast('✅ ' + data.message);
+                loadDropdowns();
+                loadBookings();
+            } else {
+                showToast('❌ ' + data.error);
+            }
+        }
+
+        document.getElementById('bookingForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                receiver_id: document.getElementById('receiver_id').value,
+                donation_id: document.getElementById('donation_id').value,
+                request_id: document.getElementById('request_id').value || null,
+                expires_at: document.getElementById('expires_at').value
+            };
+            const res = await fetch('/api/bookings', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (res.ok) {
+                showToast('✅ ' + data.message);
+                e.target.reset();
+                loadDropdowns();
+                loadBookings();
+            } else {
+                showToast('❌ ' + data.error);
+            }
+        });
+
+        loadDropdowns();
+        loadBookings();
+        setInterval(() => {
+            loadDropdowns();
+            loadBookings();
+        }, 15000);
+    </script>
+</body>
+</html>

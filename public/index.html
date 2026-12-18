@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>HUNGER HEAL | Community Food Rescue</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="brand">🍲 HUNGER HEAL</a>
+        <div class="nav-links">
+            <a href="index.html" class="active">Home</a>
+            <a href="users.html">Users</a>
+            <a href="donations.html">Donations</a>
+            <a href="requests.html">Food Requests</a>
+            <a href="bookings.html">Bookings</a>
+            <a href="notifications.html">Notifications</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="hero">
+            <h1>HUNGER HEAL</h1>
+            <p>Zero Food Waste. Zero Empty Plates. Every table from the ER diagram opens on its own separate page with live MySQL storage and automatic order expiry cleanup.</p>
+            <div class="hero-buttons">
+                <a href="users.html" class="btn btn-white">1. Register User</a>
+                <a href="donations.html" class="btn btn-white">2. Donate Food</a>
+                <a href="requests.html" class="btn btn-white">3. Request Food</a>
+                <a href="bookings.html" class="btn btn-white">4. Book & Track Orders</a>
+            </div>
+        </div>
+
+        <h2 style="margin-bottom: 1rem;">📊 Live MySQL Tables (Click any card to open its dedicated page)</h2>
+        <div class="grid-cards">
+            <a href="users.html" class="stat-card">
+                <div>👥 Users Table</div>
+                <div class="number" id="statUsers">0</div>
+                <small style="color: var(--text-muted);">Open Users Page →</small>
+            </a>
+            <a href="donations.html" class="stat-card">
+                <div>🍱 Donations Table</div>
+                <div class="number" id="statDonations">0</div>
+                <small style="color: var(--text-muted);">Open Donations Page →</small>
+            </a>
+            <a href="donations.html" class="stat-card">
+                <div>🍽️ Meals Shared</div>
+                <div class="number" id="statMeals">0</div>
+                <small style="color: var(--text-muted);">View Available Food →</small>
+            </a>
+            <a href="requests.html" class="stat-card">
+                <div>🙋 Food Requests Table</div>
+                <div class="number" id="statRequests">0</div>
+                <small style="color: var(--text-muted);">Open Food Requests Page →</small>
+            </a>
+            <a href="bookings.html" class="stat-card">
+                <div>📦 Active Bookings Table</div>
+                <div class="number" id="statBookings">0</div>
+                <small style="color: var(--text-muted);">Who Booked Whose Order →</small>
+            </a>
+            <a href="notifications.html" class="stat-card">
+                <div>🔔 Notifications Table</div>
+                <div class="number" id="statNotifs">0</div>
+                <small style="color: var(--text-muted);">Open Notifications Page →</small>
+            </a>
+        </div>
+    </div>
+
+    <script>
+        async function loadStats() {
+            const res = await fetch('/api/stats');
+            const data = await res.json();
+            document.getElementById('statUsers').textContent = data.totalUsers;
+            document.getElementById('statDonations').textContent = data.totalDonations;
+            document.getElementById('statMeals').textContent = data.totalMeals;
+            document.getElementById('statRequests').textContent = data.openRequests;
+            document.getElementById('statBookings').textContent = data.activeBookings;
+            document.getElementById('statNotifs').textContent = data.unreadNotifs;
+        }
+        loadStats();
+    </script>
+</body>
+</html>

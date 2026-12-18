@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Notifications | HUNGER HEAL</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="brand">🍲 HUNGER HEAL</a>
+        <div class="nav-links">
+            <a href="index.html">Home</a>
+            <a href="users.html">Users</a>
+            <a href="donations.html">Donations</a>
+            <a href="requests.html">Food Requests</a>
+            <a href="bookings.html">Bookings</a>
+            <a href="notifications.html" class="active">Notifications</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header amber">
+            <div>
+                <h1>🔔 Real-Time Notifications</h1>
+                <p>Live system alerts for donations, bookings, fulfillments, and auto-deleted expired orders.</p>
+            </div>
+            <button class="btn btn-white" onclick="markAllRead()">✓ Mark All Read</button>
+        </div>
+
+        <div class="card">
+            <h2>📋 Notifications Table</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>User</th>
+                            <th>Alert Type</th>
+                            <th>Message</th>
+                            <th>Related Item</th>
+                            <th>Time</th>
+                            <th>Status</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="notificationsTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 3000);
+        }
+
+        async function loadNotifications() {
+            const res = await fetch('/api/notifications');
+            const notifs = await res.json();
+            document.getElementById('notificationsTable').innerHTML = notifs.map(n => `
+                <tr style="${n.is_read ? 'opacity: 0.7;' : 'background: #fffbeb;'}">
+                    <td><strong>${n.user_name}</strong></td>
+                    <td><span class="badge badge-role">${n.type}</span></td>
+                    <td>${n.message}</td>
+                    <td>${n.food_item || n.food_needed || '-'}</td>
+                    <td>${new Date(n.created_at).toLocaleString()}</td>
+                    <td>
+                        ${n.is_read 
+                            ? '<span class="badge badge-completed">Read</span>' 
+                            : '<span class="badge badge-pending">Unread</span>'}
+                    </td>
+                    <td>
+                        ${!n.is_read 
+                            ? `<button class="btn btn-sm btn-info" onclick="markRead(${n.notification_id})">Mark Read</button>` 
+                            : '✓'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        async function markRead(id) {
+            await fetch(`/api/notifications/${id}/read`, { method: 'PATCH' });
+            showToast('✅ Marked as read');
+            loadNotifications();
+        }
+
+        async function markAllRead() {
+            await fetch('/api/notifications/read-all', { method: 'PATCH' });
+            showToast('✅ All notifications marked as read');
+            loadNotifications();
+        }
+
+        loadNotifications();
+    </script>
+</body>
+</html>

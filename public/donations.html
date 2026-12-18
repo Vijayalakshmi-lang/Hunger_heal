@@ -1,0 +1,198 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Donations | HUNGER HEAL</title>
+    <link rel="stylesheet" href="style.css">
+</head>
+<body>
+    <nav class="navbar">
+        <a href="index.html" class="brand">🍲 HUNGER HEAL</a>
+        <div class="nav-links">
+            <a href="index.html">Home</a>
+            <a href="users.html">Users</a>
+            <a href="donations.html" class="active">Donations</a>
+            <a href="requests.html">Food Requests</a>
+            <a href="bookings.html">Bookings</a>
+            <a href="notifications.html">Notifications</a>
+        </div>
+    </nav>
+
+    <div class="container">
+        <div class="page-header orange">
+            <div>
+                <h1>🍱 Surplus Food Donations</h1>
+                <p>Post surplus food and see live status—including which user booked each order.</p>
+            </div>
+        </div>
+
+        <div class="card">
+            <h2>➕ Post New Food Donation</h2>
+            <form id="donationForm" class="form-grid">
+                <div class="form-group">
+                    <label>Select Donor *</label>
+                    <select id="donor_id" required></select>
+                </div>
+                <div class="form-group">
+                    <label>Food Item *</label>
+                    <input type="text" id="food_item" placeholder="e.g. Veg Biryani & Raita" required>
+                </div>
+                <div class="form-group">
+                    <label>Category *</label>
+                    <select id="category" required>
+                        <option value="Cooked Meals">Cooked Meals</option>
+                        <option value="Bakery & Bread">Bakery & Bread</option>
+                        <option value="Fruits & Vegetables">Fruits & Vegetables</option>
+                        <option value="Groceries & Staples">Groceries & Staples</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Quantity *</label>
+                    <input type="number" step="0.1" id="quantity" placeholder="e.g. 20" required>
+                </div>
+                <div class="form-group">
+                    <label>Unit *</label>
+                    <select id="unit" required>
+                        <option value="plates">plates</option>
+                        <option value="kg">kg</option>
+                        <option value="boxes">boxes</option>
+                        <option value="liters">liters</option>
+                    </select>
+                </div>
+                <div class="form-group">
+                    <label>Serves (People) *</label>
+                    <input type="number" id="serves" placeholder="e.g. 20" required>
+                </div>
+                <div class="form-group">
+                    <label>City *</label>
+                    <input type="text" id="city" placeholder="e.g. Hubballi" required>
+                </div>
+                <div class="form-group">
+                    <label>Pickup Area *</label>
+                    <input type="text" id="pickup_area" placeholder="e.g. Gokul Road" required>
+                </div>
+                <div class="form-group">
+                    <label>Landmark</label>
+                    <input type="text" id="landmark" placeholder="e.g. Opposite Bus Stand">
+                </div>
+                <div class="form-group">
+                    <label>Prepared At *</label>
+                    <input type="datetime-local" id="prepared_at" required>
+                </div>
+                <div class="form-group">
+                    <label>Consume Before *</label>
+                    <input type="datetime-local" id="consume_before" required>
+                </div>
+                <div class="form-group full">
+                    <label>Description</label>
+                    <textarea id="description" rows="2" placeholder="Freshly packed, pure vegetarian..."></textarea>
+                </div>
+                <div class="form-group full">
+                    <button type="submit" class="btn btn-primary">Save Donation to MySQL</button>
+                </div>
+            </form>
+        </div>
+
+        <div class="card">
+            <h2>📋 Live Donations Table</h2>
+            <div class="table-wrapper">
+                <table>
+                    <thead>
+                        <tr>
+                            <th>Donor (Owner)</th>
+                            <th>Food Item</th>
+                            <th>Qty & Serves</th>
+                            <th>Pickup Area</th>
+                            <th>Consume Before</th>
+                            <th>Status</th>
+                            <th>Booked By (User)</th>
+                            <th>Action</th>
+                        </tr>
+                    </thead>
+                    <tbody id="donationsTable"></tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="toast"></div>
+
+    <script>
+        function showToast(msg) {
+            const t = document.getElementById('toast');
+            t.textContent = msg;
+            t.style.display = 'block';
+            setTimeout(() => t.style.display = 'none', 3200);
+        }
+
+        async function loadDonors() {
+            const res = await fetch('/api/users');
+            const users = await res.json();
+            const donors = users.filter(u => u.is_donor);
+            document.getElementById('donor_id').innerHTML = donors.length
+                ? donors.map(d => `<option value="${d.user_id}">${d.name} (${d.locality}, ${d.city})</option>`).join('')
+                : '<option value="">Register a Donor in Users tab first</option>';
+        }
+
+        async function loadDonations() {
+            const res = await fetch('/api/donations');
+            const donations = await res.json();
+            document.getElementById('donationsTable').innerHTML = donations.map(d => `
+                <tr>
+                    <td><span class="donor-pill">🍳 ${d.donor_name}</span><br><small>${d.donor_phone}</small></td>
+                    <td><strong>${d.food_item}</strong><br><small>${d.category}</small></td>
+                    <td>${d.quantity} ${d.unit} (${d.serves} people)</td>
+                    <td>${d.pickup_area}, ${d.city}<br><small>${d.landmark || ''}</small></td>
+                    <td>${new Date(d.consume_before).toLocaleString()}</td>
+                    <td><span class="badge badge-${d.status.toLowerCase()}">${d.status}</span></td>
+                    <td>
+                        ${d.booked_by_name 
+                            ? `<span class="who-pill">👤 ${d.booked_by_name}</span><br><small>${d.booked_by_phone}</small>` 
+                            : '<span style="color:#94a3b8;">Not booked yet</span>'}
+                    </td>
+                    <td>
+                        ${d.status === 'AVAILABLE' 
+                            ? `<a href="bookings.html" class="btn btn-sm btn-success">Book Order →</a>` 
+                            : '<span style="color:#94a3b8;">Reserved</span>'}
+                    </td>
+                </tr>
+            `).join('');
+        }
+
+        document.getElementById('donationForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const payload = {
+                donor_id: document.getElementById('donor_id').value,
+                food_item: document.getElementById('food_item').value,
+                category: document.getElementById('category').value,
+                quantity: document.getElementById('quantity').value,
+                unit: document.getElementById('unit').value,
+                serves: document.getElementById('serves').value,
+                city: document.getElementById('city').value,
+                pickup_area: document.getElementById('pickup_area').value,
+                landmark: document.getElementById('landmark').value,
+                prepared_at: document.getElementById('prepared_at').value,
+                consume_before: document.getElementById('consume_before').value,
+                description: document.getElementById('description').value
+            };
+            const res = await fetch('/api/donations', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify(payload)
+            });
+            const data = await res.json();
+            if (res.ok) {
+                showToast('✅ ' + data.message);
+                e.target.reset();
+                loadDonations();
+            } else {
+                showToast('❌ ' + data.error);
+            }
+        });
+
+        loadDonors();
+        loadDonations();
+    </script>
+</body>
+</html>
